@@ -1062,6 +1062,22 @@ def download(
                                 files_directories.move_file(
                                     in_path=temp_file, out_path=metadata_file
                                 )
+                    # parse LANDSAT_PRODUCT_ID for correct band file naming
+                    landsat_product_id = None
+                    if (product_table['product'][i] == cfg.landsat_mpc
+                            and not exporter
+                            and files_directories.is_file(metadata_file)):
+                        try:
+                            mtl_tree = cElementTree.parse(metadata_file)
+                            pid = mtl_tree.getroot().find(
+                                './/LANDSAT_PRODUCT_ID'
+                            )
+                            if pid is not None:
+                                landsat_product_id = pid.text
+                        except Exception as err:
+                            cfg.logger.log.debug(
+                                'MTL parse error: %s' % str(err)
+                            )
                     # download bands
                     output_raster_dic = {}
                     if product_table['product'][i] == cfg.landsat_mpc:
@@ -1167,6 +1183,19 @@ def download(
                                         base_output_dir,
                                         product_name.replace('.', '_'),
                                         band_name, cfg.tif_suffix)
+                                elif (product_table['product'][i]
+                                        == cfg.landsat_mpc
+                                        and landsat_product_id is not None):
+                                    if 'lwir' in band_name:
+                                        output_file = '%s/%s_ST_B%s%s' % (
+                                            base_output_dir,
+                                            landsat_product_id,
+                                            str(int(band)), cfg.tif_suffix)
+                                    else:
+                                        output_file = '%s/%s_SR_B%s%s' % (
+                                            base_output_dir,
+                                            landsat_product_id,
+                                            str(int(band)), cfg.tif_suffix)
                                 else:
                                     output_file = '%s/%s_%s%s' % (
                                         base_output_dir,
@@ -2503,7 +2532,8 @@ def import_as_xml(xml_path):
                     collection=attributes['collection'],
                     size=attributes['size'],
                     preview=attributes['preview'], uid=uid,
-                    image=attributes['image']
+                    image=attributes['image'],
+                    ref_url=attributes['ref_url']
                 )
             )
         return OutputManager(
